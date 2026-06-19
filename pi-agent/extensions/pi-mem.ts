@@ -40,19 +40,25 @@ function discoverWorkerHost(): string {
   return "127.0.0.1";
 }
 
+export function parseWorkerPort(value: unknown): number | null {
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 function discoverWorkerPort(): number {
-  if (process.env.CLAUDE_MEM_PORT) {
-    const parsed = parseInt(process.env.CLAUDE_MEM_PORT, 10);
-    if (Number.isFinite(parsed)) return parsed;
-  }
+  const envPort = parseWorkerPort(process.env.CLAUDE_MEM_PORT);
+  if (envPort !== null) return envPort;
   const settingsDir = process.env.CLAUDE_MEM_DATA_DIR || join(homedir(), ".claude-mem");
   const settingsPath = join(settingsDir, "settings.json");
   if (existsSync(settingsPath)) {
     try {
       const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
-      if (typeof settings.CLAUDE_MEM_WORKER_PORT === "number" && Number.isFinite(settings.CLAUDE_MEM_WORKER_PORT)) {
-        return settings.CLAUDE_MEM_WORKER_PORT;
-      }
+      const settingsPort = parseWorkerPort(settings.CLAUDE_MEM_WORKER_PORT);
+      if (settingsPort !== null) return settingsPort;
     } catch { /* ignore parse/read errors */ }
   }
   return DEFAULT_WORKER_PORT;
